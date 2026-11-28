@@ -1,169 +1,93 @@
-/* 税法クエスト — ゲーミフィケーション学習アプリ */
+/* 税法戦記 — 勉強記録で戦功を挙げ、天下統一（合格）を目指す */
 (() => {
   "use strict";
 
-  // ===== 定数 =====
-  const STORAGE_KEY = "taxquest.v1";
-  const XP = {
-    correct: 10,        // 1問正解
-    chapterClear: 30,   // クエストクリア（2回目以降）
-    chapterFirst: 80,   // 初回クリアボーナス
-    perStar: 10,        // 星1つあたり
-    bossFirst: 300,
-    bossAgain: 100,
-    perMinute: 2,       // 勉強1分あたり
-    dailyAllBonus: 100,
-  };
-  const TITLES = [
-    { lv: 1, name: "税法ビギナー", avatar: "🐣" },
-    { lv: 3, name: "帳簿の見習い", avatar: "🧑‍🎓" },
-    { lv: 5, name: "控除の剣士", avatar: "⚔️" },
-    { lv: 8, name: "申告の魔導士", avatar: "🧙" },
-    { lv: 12, name: "税務の騎士", avatar: "🛡️" },
-    { lv: 16, name: "税法の賢者", avatar: "📜" },
-    { lv: 20, name: "伝説の税理士", avatar: "👑" },
-  ];
-  const DAILY_POOL = [
-    { id: "correct5", type: "correct", target: 5, xp: 40, label: "クイズで5問正解する" },
-    { id: "correct15", type: "correct", target: 15, xp: 80, label: "クイズで15問正解する" },
-    { id: "study25", type: "minutes", target: 25, xp: 50, label: "25分勉強する" },
-    { id: "study60", type: "minutes", target: 60, xp: 100, label: "60分勉強する" },
-    { id: "clear1", type: "clears", target: 1, xp: 50, label: "クエストを1つクリアする" },
-    { id: "subj2", type: "subjects", target: 2, xp: 50, label: "2つの科目に挑戦する" },
-    { id: "perfect", type: "perfects", target: 1, xp: 60, label: "クエストを満点でクリアする" },
-  ];
+  const STORAGE_KEY = "zeiho-senki.v1";
+  const XP_PER_MIN = 2;
+  const DAILY_ALL_BONUS = 100;
+  const CASTLE_XP = (i) => 100 + i * 50; // 落城の戦功
+
   const BADGES = [
-    { id: "first", icon: "🎉", name: "冒険のはじまり", desc: "初めてクエストをクリア", test: (s) => s.stats.clears >= 1 },
-    { id: "perfect", icon: "💯", name: "パーフェクト", desc: "クエストを満点でクリア", test: (s) => s.stats.perfects >= 1 },
-    { id: "allsubj", icon: "🧭", name: "四科目の旅人", desc: "4科目すべてに挑戦", test: (s) => SUBJECTS.every((x) => s.subjects[x.id].xp > 0) },
-    { id: "streak3", icon: "🔥", name: "三日坊主卒業", desc: "3日連続で勉強", test: (s) => s.streak.best >= 3 },
-    { id: "streak7", icon: "🌟", name: "一週間の誓い", desc: "7日連続で勉強", test: (s) => s.streak.best >= 7 },
-    { id: "streak30", icon: "🏆", name: "習慣の達人", desc: "30日連続で勉強", test: (s) => s.streak.best >= 30 },
-    { id: "c50", icon: "✅", name: "正解50", desc: "累計50問正解", test: (s) => s.stats.correct >= 50 },
-    { id: "c300", icon: "🎯", name: "正解300", desc: "累計300問正解", test: (s) => s.stats.correct >= 300 },
-    { id: "m600", icon: "⏳", name: "10時間の努力", desc: "累計10時間勉強", test: (s) => s.stats.minutes >= 600 },
-    { id: "m3000", icon: "⌛", name: "50時間の努力", desc: "累計50時間勉強", test: (s) => s.stats.minutes >= 3000 },
-    { id: "boss1", icon: "⚔️", name: "ボスハンター", desc: "ボスを1体撃破", test: (s) => s.stats.bossWins >= 1 },
-    { id: "bossall", icon: "👑", name: "四天王制覇", desc: "全科目のボスを撃破", test: (s) => SUBJECTS.every((x) => s.subjects[x.id].boss) },
-    { id: "daily", icon: "📅", name: "デイリー完遂", desc: "デイリークエストを全達成", test: (s) => s.stats.dailyAll >= 1 },
-    { id: "lv5", icon: "⭐", name: "Lv.5到達", desc: "レベル5になる", test: (s) => levelInfo(s.xp).lv >= 5 },
-    { id: "lv10", icon: "🌠", name: "Lv.10到達", desc: "レベル10になる", test: (s) => levelInfo(s.xp).lv >= 10 },
-    { id: "lv20", icon: "💎", name: "Lv.20到達", desc: "レベル20になる", test: (s) => levelInfo(s.xp).lv >= 20 },
+    { id: "first", mon: "初", name: "初陣", desc: "初めて出陣を記録する", test: (a) => a.records >= 1 },
+    { id: "s3", mon: "三", name: "三日の陣", desc: "3日連続で出陣", test: (a) => a.bestStreak >= 3 },
+    { id: "s7", mon: "七", name: "七日の陣", desc: "7日連続で出陣", test: (a) => a.bestStreak >= 7 },
+    { id: "s30", mon: "卅", name: "不退転", desc: "30日連続で出陣", test: (a) => a.bestStreak >= 30 },
+    { id: "h10", mon: "十", name: "十時の功", desc: "累計10時間", test: (a) => a.minutes >= 600 },
+    { id: "h50", mon: "五", name: "五十時の功", desc: "累計50時間", test: (a) => a.minutes >= 3000 },
+    { id: "h100", mon: "百", name: "百時の功", desc: "累計100時間", test: (a) => a.minutes >= 6000 },
+    { id: "h500", mon: "極", name: "五百時の功", desc: "累計500時間", test: (a) => a.minutes >= 30000 },
+    { id: "castle", mon: "城", name: "一番乗り", desc: "初めて城を落とす", test: (a) => a.castles >= 1 },
+    { id: "land", mon: "国", name: "一国平定", desc: "一つの国の城をすべて落とす", test: (a) => a.lands >= 1 },
+    { id: "allland", mon: "天", name: "天下布武", desc: "受験科目の国をすべて平定", test: (a) => a.allLands },
+    { id: "daily", mon: "日", name: "日々の勤め", desc: "日次の任務をすべて達成", test: (a) => a.dailyAll >= 1 },
+    { id: "weekly", mon: "週", name: "軍令完遂", desc: "週次の軍令をすべて達成", test: (a) => a.weeklyAll >= 1 },
+    { id: "custom", mon: "誓", name: "有言実行", desc: "自作の任務を達成", test: (a) => a.customDone >= 1 },
+    { id: "lv10", mon: "昇", name: "出世街道", desc: "Lv.10に到達", test: (a) => a.lv >= 10 },
+    { id: "lv20", mon: "主", name: "一城の主", desc: "Lv.20に到達", test: (a) => a.lv >= 20 },
   ];
   const subjById = Object.fromEntries(SUBJECTS.map((s) => [s.id, s]));
-  const qById = {};
-  SUBJECTS.forEach((s) => s.chapters.forEach((c) => c.questions.forEach((q) => (qById[q.id] = q))));
+  const kindById = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 
-  // ===== 日付ユーティリティ =====
+  // ===== 日付 =====
   const dateKey = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const addDays = (key, n) => {
-    const [y, m, d] = key.split("-").map(Number);
-    return dateKey(new Date(y, m - 1, d + n));
-  };
+  const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dateKey(d); };
+  const weekKey = (k = dateKey()) => { const d = parseKey(k); const w = (d.getDay() + 6) % 7; return addDays(k, -w); };
+  const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ""}` : `${m}分`);
 
   // ===== 状態 =====
   function defaultState() {
     return {
       name: "",
+      banner: "税",
+      exams: SUBJECTS.map((s) => s.id), // 受験科目
       xp: 0,
-      subjects: Object.fromEntries(
-        SUBJECTS.map((s) => [s.id, { xp: 0, minutes: 0, stars: s.chapters.map(() => 0), boss: false }])
-      ),
-      stats: { answered: 0, correct: 0, minutes: 0, clears: 0, perfects: 0, bossWins: 0, dailyAll: 0 },
-      log: {}, // { "2026-11-28": { minutes, correct, xp } }
-      today: null,
-      daily: null,
+      records: [], // {id, date, ts, subject, kind, minutes, memo, xp}
       streak: { count: 0, last: null, best: 0 },
+      daily: null, // {date, ids, claimed, bonus}
+      weekly: null, // {week, claimed, bonus}
+      castles: Object.fromEntries(SUBJECTS.map((s) => [s.id, 0])), // 落とした城の数
+      custom: [], // {id, title, subject, size, done, doneAt}
+      counters: { dailyAll: 0, weeklyAll: 0, customDone: 0 },
       badges: {},
-      wrong: [],
-      timer: null, // { subject, startAt, endAt, minutes }
+      timer: null, // {subject, kind, memo, startAt, endAt, minutes}
     };
   }
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const s = Object.assign(defaultState(), JSON.parse(raw));
-      // 科目データの補完（問題追加に備える）
-      SUBJECTS.forEach((sub) => {
-        const cur = s.subjects[sub.id] || { xp: 0, minutes: 0, stars: [], boss: false };
-        while (cur.stars.length < sub.chapters.length) cur.stars.push(0);
-        s.subjects[sub.id] = cur;
-      });
+      const d = defaultState();
+      const s = Object.assign(d, JSON.parse(raw));
+      s.castles = Object.assign(d.castles, s.castles);
+      s.counters = Object.assign(defaultState().counters, s.counters);
       return s;
-    } catch (e) {
-      return defaultState();
-    }
+    } catch (e) { return defaultState(); }
   }
-  function save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) { /* 保存できない環境でも動作は継続 */ }
-  }
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* noop */ } }
   let state = load();
 
-  // ===== レベル計算 =====
-  const xpForNext = (lv) => 100 + (lv - 1) * 50;
+  // ===== 集計 =====
+  const recsOn = (k) => state.records.filter((r) => r.date === k);
+  const sumMin = (rs) => rs.reduce((a, r) => a + r.minutes, 0);
+  const subjMinutes = (sid) => sumMin(state.records.filter((r) => r.subject === sid));
+  const totalMinutes = () => sumMin(state.records);
+
+  // ===== レベル・身分 =====
+  const xpForNext = (lv) => 100 + (lv - 1) * 60;
   function levelInfo(xp) {
-    let lv = 1, rest = xp;
+    let lv = 1, rest = Math.max(0, xp);
     while (rest >= xpForNext(lv)) { rest -= xpForNext(lv); lv++; }
     return { lv, cur: rest, need: xpForNext(lv) };
   }
-  const titleFor = (lv) => [...TITLES].reverse().find((t) => lv >= t.lv);
-  function subjLevel(xp) {
-    return Math.floor(Math.sqrt(xp / 40)) + 1;
-  }
-  function subjRank(sid) {
-    const sub = subjById[sid], st = state.subjects[sid];
-    const stars = st.stars.reduce((a, b) => a + b, 0);
-    const ratio = stars / (sub.chapters.length * 3);
-    if (ratio === 1 && st.boss) return "S";
-    if (ratio >= 0.8) return "A";
-    if (ratio >= 0.6) return "B";
-    if (ratio >= 0.4) return "C";
-    if (ratio >= 0.2) return "D";
-    return "E";
-  }
+  const rankFor = (lv) => [...RANKS].reverse().find((r) => lv >= r.lv);
+  const nextRank = (lv) => RANKS.find((r) => r.lv > lv);
 
-  // ===== 今日・ストリーク・デイリー =====
-  function ensureToday() {
-    const k = dateKey();
-    if (!state.today || state.today.date !== k) {
-      state.today = { date: k, correct: 0, minutes: 0, clears: 0, perfects: 0, subjects: [] };
-    }
-    if (!state.daily || state.daily.date !== k) {
-      state.daily = { date: k, ids: pickDaily(k), claimed: [], bonus: false };
-    }
-  }
-  function seededRandom(seedStr) {
-    let h = 2166136261;
-    for (const ch of seedStr) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-    return () => {
-      h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
-      return ((h >>> 0) % 100000) / 100000;
-    };
-  }
-  function pickDaily(k) {
-    const rnd = seededRandom(k);
-    const pool = [...DAILY_POOL].sort(() => rnd() - 0.5);
-    const picked = [], types = new Set();
-    for (const q of pool) {
-      if (types.has(q.type)) continue;
-      picked.push(q.id); types.add(q.type);
-      if (picked.length === 3) break;
-    }
-    return picked;
-  }
-  function dailyProgress(d) {
-    const t = state.today;
-    const v = d.type === "subjects" ? t.subjects.length : t[d.type];
-    return Math.min(v, d.target);
-  }
+  // ===== 連戦（ストリーク） =====
   function currentStreak() {
     const k = dateKey();
-    if (state.streak.last === k || state.streak.last === addDays(k, -1)) return state.streak.count;
-    return 0;
+    return state.streak.last === k || state.streak.last === addDays(k, -1) ? state.streak.count : 0;
   }
   function markActive() {
     const k = dateKey();
@@ -171,733 +95,583 @@
     state.streak.count = state.streak.last === addDays(k, -1) ? state.streak.count + 1 : 1;
     state.streak.last = k;
     state.streak.best = Math.max(state.streak.best, state.streak.count);
-    if (state.streak.count > 1) toast(`🔥 ${state.streak.count}日連続！ XPボーナス×${multiplier().toFixed(1)}`);
+    if (state.streak.count > 1) toast(`🔥 ${state.streak.count}日連戦！ 戦功×${multiplier().toFixed(1)}`);
   }
   const multiplier = () => 1 + Math.min(Math.max(currentStreak() - 1, 0), 5) * 0.1;
-  function logToday(field, n) {
-    const k = dateKey();
-    state.log[k] = state.log[k] || { minutes: 0, correct: 0, xp: 0 };
-    state.log[k][field] += n;
-  }
 
-  // ===== XP獲得とレベルアップ =====
-  function gainXP(amount, { subject } = {}) {
+  // ===== 任務 =====
+  function seeded(str) {
+    let h = 2166136261;
+    for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  }
+  function ensurePeriods() {
+    const k = dateKey(), w = weekKey();
+    if (!state.daily || state.daily.date !== k) {
+      const rnd = seeded(k);
+      const pool = [...DAILY_POOL].sort(() => rnd() - 0.5);
+      const ids = [], types = new Set();
+      for (const q of pool) {
+        if (types.has(q.type)) continue;
+        ids.push(q.id); types.add(q.type);
+        if (ids.length === 3) break;
+      }
+      state.daily = { date: k, ids, claimed: [], bonus: false };
+    }
+    if (!state.weekly || state.weekly.week !== w) state.weekly = { week: w, claimed: [], bonus: false };
+  }
+  function progressOf(q, rs, days) {
+    const [type, arg] = q.type.split(":");
+    let v = 0;
+    if (type === "minutes") v = sumMin(rs);
+    else if (type === "kind") v = arg === "past" ? rs.filter((r) => r.kind === "past").length : sumMin(rs.filter((r) => r.kind === arg));
+    else if (type === "subjects") v = new Set(rs.map((r) => r.subject)).size;
+    else if (type === "records") v = rs.length;
+    else if (type === "days") v = new Set(rs.map((r) => r.date)).size;
+    else if (type === "allsubjects") { const s = new Set(rs.map((r) => r.subject)); v = state.exams.every((e) => s.has(e)) ? 1 : 0; }
+    return Math.min(v, q.target);
+  }
+  const weekRecords = () => { const w = weekKey(); return state.records.filter((r) => r.date >= w && r.date <= addDays(w, 6)); };
+
+  // ===== 戦功（XP） =====
+  function gainXP(amount) {
     amount = Math.round(amount);
-    if (amount <= 0) return 0;
+    if (!amount) return 0;
     const before = levelInfo(state.xp).lv;
-    state.xp += amount;
-    logToday("xp", amount);
-    if (subject) state.subjects[subject].xp += amount;
+    state.xp = Math.max(0, state.xp + amount);
     const after = levelInfo(state.xp).lv;
     if (after > before) {
-      const tb = titleFor(before), ta = titleFor(after);
-      queueModal({
-        kind: "levelup",
-        html: `<div class="lvup-burst">LEVEL UP!</div>
-          <div class="lvup-avatar">${ta.avatar}</div>
-          <div class="lvup-lv">Lv.${before} → <b>Lv.${after}</b></div>
-          ${tb.name !== ta.name ? `<div class="lvup-title">新しい称号「${ta.name}」を獲得！</div>` : ""}
-          <p class="muted">次のレベルまで ${xpForNext(after)} XP</p>`,
-      });
+      const rb = rankFor(before), ra = rankFor(after);
+      queueModal(`
+        <div class="m-kicker">論功行賞</div>
+        <div class="m-title">昇 進</div>
+        <div class="m-emblem">${esc(state.banner)}</div>
+        <div class="m-lv">Lv.${before} → <b>Lv.${after}</b></div>
+        ${rb.name !== ra.name ? `<div class="m-rank">身分「<b>${ra.name}</b>」に取り立てられた！</div>` : ""}
+        <p class="m-note">次の昇進まで ${xpForNext(after)} 戦功</p>`, true);
     }
     return amount;
   }
-  function checkBadges() {
-    BADGES.forEach((b) => {
-      if (!state.badges[b.id] && b.test(state)) {
-        state.badges[b.id] = dateKey();
-        queueModal({
-          kind: "badge",
-          html: `<div class="lvup-burst small">BADGE GET!</div>
-            <div class="lvup-avatar">${b.icon}</div>
-            <div class="lvup-lv"><b>${b.name}</b></div>
-            <p class="muted">${b.desc}</p>`,
-        });
+  function checkCastles() {
+    SUBJECTS.forEach((s) => {
+      const h = subjMinutes(s.id) / 60;
+      while (state.castles[s.id] < CASTLES.length && h >= CASTLES[state.castles[s.id]].hours) {
+        const i = state.castles[s.id];
+        state.castles[s.id]++;
+        const xp = gainXP(CASTLE_XP(i));
+        queueModal(`
+          <div class="m-kicker">${s.land}</div>
+          <div class="m-title">落 城</div>
+          <div class="m-castle">🏯</div>
+          <div class="m-lv"><b>${CASTLES[i].name}</b>を攻め落とした！</div>
+          <div class="m-rank">戦功 +${xp}</div>
+          ${i + 1 === CASTLES.length ? `<p class="m-note">${s.land}を平定した！ 見事なり。</p>` : `<p class="m-note">次なる目標：${CASTLES[i + 1].name}（累計${CASTLES[i + 1].hours}時間）</p>`}`, true);
       }
     });
   }
-  function commit() {
-    checkBadges();
-    save();
+  function achv() {
+    const lands = SUBJECTS.filter((s) => state.castles[s.id] >= CASTLES.length).length;
+    return {
+      records: state.records.length,
+      bestStreak: state.streak.best,
+      minutes: totalMinutes(),
+      castles: Object.values(state.castles).reduce((a, b) => a + b, 0),
+      lands,
+      allLands: state.exams.length > 0 && state.exams.every((e) => state.castles[e] >= CASTLES.length),
+      lv: levelInfo(state.xp).lv,
+      ...state.counters,
+    };
+  }
+  function checkBadges() {
+    const a = achv();
+    BADGES.forEach((b) => {
+      if (!state.badges[b.id] && b.test(a)) {
+        state.badges[b.id] = dateKey();
+        queueModal(`
+          <div class="m-kicker">武功</div>
+          <div class="m-title">感 状</div>
+          <div class="m-seal big">${b.mon}</div>
+          <div class="m-lv"><b>${b.name}</b></div>
+          <p class="m-note">${b.desc}</p>`);
+      }
+    });
+  }
+  function commit() { checkCastles(); checkBadges(); save(); }
+
+  // ===== 記録 =====
+  function addRecord({ subject, kind, minutes, memo }) {
+    minutes = Math.max(0, Math.min(720, Math.floor(minutes)));
+    if (!minutes || !subjById[subject] || !kindById[kind]) return null;
+    markActive();
+    const xp = Math.round(minutes * XP_PER_MIN * multiplier());
+    const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: dateKey(), ts: Date.now(), subject, kind, minutes, memo: (memo || "").slice(0, 60), xp };
+    state.records.unshift(rec);
+    gainXP(xp);
+    toast(`${subjById[subject].name}・${kindById[kind].name} ${fmtMin(minutes)} 記録 ＋${xp} 戦功`);
+    commit();
+    return rec;
   }
 
-  // ===== UIヘルパー =====
-  const $ = (sel, root = document) => root.querySelector(sel);
+  // ===== UIユーティリティ =====
+  const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function toast(msg) {
     const el = document.createElement("div");
-    el.className = "toast";
-    el.textContent = msg;
+    el.className = "toast"; el.textContent = msg;
     $("#toasts").appendChild(el);
-    setTimeout(() => el.classList.add("out"), 2200);
-    setTimeout(() => el.remove(), 2700);
+    setTimeout(() => el.classList.add("out"), 2400);
+    setTimeout(() => el.remove(), 2900);
   }
-  function floatXP(amount, anchor) {
-    if (!amount) return;
+  function floatXP(n, anchor) {
+    if (!n) return;
     const el = document.createElement("div");
-    el.className = "float-xp";
-    el.textContent = `+${amount} XP`;
+    el.className = "float-xp"; el.textContent = `＋${n} 戦功`;
     const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
-    el.style.left = `${r.left + r.width / 2}px`;
-    el.style.top = `${r.top}px`;
+    el.style.left = `${r.left + r.width / 2}px`; el.style.top = `${r.top}px`;
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1200);
+    setTimeout(() => el.remove(), 1300);
   }
-  const modalQueue = [];
-  function queueModal(m) {
-    modalQueue.push(m);
-    if (modalQueue.length === 1) showModal();
-  }
+  const modals = [];
+  function queueModal(html, petals) { modals.push({ html, petals }); if (modals.length === 1) showModal(); }
   function showModal() {
-    const m = modalQueue[0];
-    if (!m) return;
-    const wrap = $("#modal");
-    wrap.innerHTML = `<div class="modal-card ${m.kind}">${m.html}<button class="btn primary" data-action="close-modal">OK</button></div>`;
-    wrap.classList.add("show");
-    if (m.kind === "levelup") confetti();
+    const m = modals[0]; if (!m) return;
+    $("#modal").innerHTML = `<div class="modal-card">${m.html}<button class="btn shu" data-action="close-modal">承知</button></div>`;
+    $("#modal").classList.add("show");
+    if (m.petals) petals();
   }
-  function closeModal() {
-    modalQueue.shift();
-    $("#modal").classList.remove("show");
-    if (modalQueue.length) setTimeout(showModal, 200);
-  }
-  function confetti() {
-    const colors = ["#ffd166", "#ef476f", "#06d6a0", "#118ab2", "#a55eea"];
-    for (let i = 0; i < 60; i++) {
+  function closeModal() { modals.shift(); $("#modal").classList.remove("show"); if (modals.length) setTimeout(showModal, 200); }
+  function petals() {
+    for (let i = 0; i < 40; i++) {
       const p = document.createElement("i");
-      p.className = "confetti";
+      p.className = "petal";
       p.style.left = `${Math.random() * 100}vw`;
-      p.style.background = colors[i % colors.length];
-      p.style.animationDelay = `${Math.random() * 0.4}s`;
-      p.style.animationDuration = `${1.6 + Math.random()}s`;
+      p.style.animationDelay = `${Math.random() * 0.8}s`;
+      p.style.animationDuration = `${2.4 + Math.random() * 1.6}s`;
       document.body.appendChild(p);
-      setTimeout(() => p.remove(), 3200);
+      setTimeout(() => p.remove(), 5000);
     }
   }
-  const bar = (cur, max, color) =>
-    `<div class="bar"><div class="bar-fill" style="width:${max ? Math.min(100, (cur / max) * 100) : 0}%;${color ? `background:${color}` : ""}"></div></div>`;
-  const starsHtml = (n) => `<span class="stars">${"★".repeat(n)}<span class="off">${"★".repeat(3 - n)}</span></span>`;
-  const shuffle = (arr) => {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  };
+  const bar = (cur, max, cls = "") => `<div class="bar ${cls}"><div class="bar-fill" style="width:${max ? Math.min(100, (cur / max) * 100) : 0}%"></div></div>`;
+  const mon = (s, size = "") => `<span class="mon ${size}" style="--c:${s.color}">${s.mon}</span>`;
 
   // ===== ルーティング =====
-  let route = { name: "home" };
-  let session = null; // クイズ中の状態
-  function go(name, params = {}) {
-    route = { name, ...params };
-    render();
-    window.scrollTo(0, 0);
-  }
-
+  let route = "home";
+  let questTab = null;
+  function go(r) { route = r; render(); window.scrollTo(0, 0); }
   function render() {
-    ensureToday();
-    const view = $("#view");
-    const views = { home: viewHome, quests: viewQuests, subject: viewSubject, quiz: viewQuiz, result: viewResult, study: viewStudy, profile: viewProfile };
-    view.innerHTML = (views[route.name] || viewHome)();
-    const inQuiz = route.name === "quiz";
-    $("#nav").style.display = inQuiz ? "none" : "";
-    document.querySelectorAll("#nav button").forEach((b) => {
-      const tab = b.dataset.tab;
-      const active = tab === route.name || (tab === "quests" && route.name === "subject") || (tab === "quests" && route.name === "result");
-      b.classList.toggle("active", active);
-    });
-    if (route.name === "study") startTimerTick();
+    ensurePeriods();
+    const views = { home: viewHome, record: viewRecord, quests: viewQuests, stats: viewStats };
+    $("#view").innerHTML = (views[route] || viewHome)();
+    document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === route));
+    if (route === "record") startTick();
   }
 
-  // ===== ビュー: ホーム =====
+  // ===== 本陣（ホーム） =====
   function playerCard() {
-    const li = levelInfo(state.xp);
-    const t = titleFor(li.lv);
-    const streak = currentStreak();
+    const li = levelInfo(state.xp), rk = rankFor(li.lv), nx = nextRank(li.lv), st = currentStreak();
     return `
-      <section class="card player">
-        <div class="avatar">${t.avatar}</div>
+      <section class="panel player">
+        <div class="emblem">${esc(state.banner)}</div>
         <div class="player-main">
-          <div class="player-name">${esc(state.name || "名もなき受験生")}</div>
-          <div class="player-title">「${t.name}」</div>
-          <div class="lv-row"><span class="lv">Lv.${li.lv}</span><span class="muted small">${li.cur} / ${li.need} XP</span></div>
-          ${bar(li.cur, li.need)}
+          <div class="rank-line"><span class="rank">${rk.name}</span><span class="lv">Lv.${li.lv}</span></div>
+          <div class="pname">${esc(state.name || "名もなき武士")}</div>
+          ${bar(li.cur, li.need, "gold")}
+          <div class="small dim">戦功 ${li.cur} / ${li.need}${nx ? `　次の身分「${nx.name}」は Lv.${nx.lv}` : ""}</div>
         </div>
-        <div class="streak ${streak ? "on" : ""}" title="連続学習日数">
-          <div class="flame">🔥</div><div class="streak-n">${streak}</div><div class="small">日連続</div>
-        </div>
+        <div class="streak ${st ? "on" : ""}"><div class="fire">🔥</div><b>${st}</b><span>日連戦</span></div>
       </section>`;
   }
-  function dailyCard() {
-    const d = state.daily;
-    const items = d.ids.map((id) => DAILY_POOL.find((x) => x.id === id));
-    const doneAll = items.every((q) => d.claimed.includes(q.id));
+  function questRow(q, prog, claimed, action) {
+    const done = prog >= q.target;
+    const unit = q.unit || "分";
+    return `<li class="${claimed ? "claimed" : ""}">
+      <div class="q-main">
+        <div class="q-label">${q.label}</div>
+        ${bar(prog, q.target)}
+        <div class="small dim">${prog} / ${q.target} ${unit}</div>
+      </div>
+      ${claimed ? `<span class="hanko">済</span>`
+        : done ? `<button class="btn gold" data-action="${action}" data-id="${q.id}">＋${q.xp} 受領</button>`
+        : `<span class="reward">＋${q.xp}</span>`}
+    </li>`;
+  }
+  function dailyPanel() {
+    const d = state.daily, rs = recsOn(dateKey());
+    const qs = d.ids.map((id) => DAILY_POOL.find((x) => x.id === id)).filter(Boolean);
+    const allClaimed = qs.every((q) => d.claimed.includes(q.id));
     return `
-      <section class="card">
-        <h2>📜 デイリークエスト <span class="muted small">毎日0時に更新</span></h2>
-        <ul class="daily">
-          ${items.map((q) => {
-            const p = dailyProgress(q), done = p >= q.target, claimed = d.claimed.includes(q.id);
-            return `<li class="${claimed ? "claimed" : ""}">
-              <div class="daily-main">
-                <div>${q.label}</div>
-                ${bar(p, q.target)}
-                <div class="small muted">${p} / ${q.target}${q.type === "minutes" ? " 分" : ""}</div>
-              </div>
-              ${claimed ? `<span class="pill done">達成済</span>`
-                : done ? `<button class="btn gold" data-action="claim" data-id="${q.id}">+${q.xp} XP 受取</button>`
-                : `<span class="pill">+${q.xp} XP</span>`}
-            </li>`;
-          }).join("")}
-        </ul>
-        <div class="chest ${doneAll && !d.bonus ? "ready" : ""} ${d.bonus ? "opened" : ""}">
-          ${d.bonus ? "🎁 本日のボーナス獲得済み！"
-            : doneAll ? `<button class="btn gold" data-action="chest">🎁 全達成ボーナス +${XP.dailyAllBonus} XP を開ける</button>`
-            : `🎁 全部達成でボーナス +${XP.dailyAllBonus} XP`}
-        </div>
+      <section class="panel scroll">
+        <h2><span class="h-mark">令</span>本日の任務<span class="small dim">毎日0時に更新</span></h2>
+        <ul class="quests">${qs.map((q) => questRow(q, progressOf(q, rs), d.claimed.includes(q.id), "claim-daily")).join("")}</ul>
+        <div class="bonus">${d.bonus ? `<span class="hanko sm">済</span> 本日の褒美を受領済み`
+          : allClaimed ? `<button class="btn gold" data-action="daily-bonus">🎁 全任務達成の褒美 ＋${DAILY_ALL_BONUS}</button>`
+          : `🎁 全任務達成で褒美 ＋${DAILY_ALL_BONUS}`}</div>
       </section>`;
   }
-  function subjectCards() {
-    return `<div class="subj-grid">${SUBJECTS.map((s) => {
-      const st = state.subjects[s.id];
-      const cleared = st.stars.filter((x) => x > 0).length;
-      return `<button class="subj-card" style="--c:${s.color}" data-action="open-subject" data-id="${s.id}">
-        <div class="subj-icon">${s.icon}</div>
-        <div class="subj-name">${s.name}</div>
-        <div class="small">Lv.${subjLevel(st.xp)}・ランク <b class="rank r${subjRank(s.id)}">${subjRank(s.id)}</b></div>
-        ${bar(cleared + (st.boss ? 1 : 0), s.chapters.length + 1, s.color)}
-        <div class="small muted">${cleared}/${s.chapters.length} クエスト${st.boss ? "・👑ボス撃破" : ""}</div>
-      </button>`;
-    }).join("")}</div>`;
+  function weeklyPanel() {
+    const w = state.weekly, rs = weekRecords();
+    return `
+      <section class="panel scroll">
+        <h2><span class="h-mark">軍</span>今週の軍令<span class="small dim">${w.week.slice(5).replace("-", "/")}〜 毎週月曜更新</span></h2>
+        <ul class="quests">${WEEKLY.map((q) => questRow(q, progressOf(q, rs), w.claimed.includes(q.id), "claim-weekly")).join("")}</ul>
+      </section>`;
+  }
+  function landCard(s) {
+    const n = state.castles[s.id], min = subjMinutes(s.id);
+    const done = n >= CASTLES.length;
+    const prevH = n ? CASTLES[n - 1].hours : 0;
+    const cur = done ? null : CASTLES[n];
+    const left = cur ? Math.max(0, cur.hours * 60 - min) : 0;
+    return `<button class="land" style="--c:${s.color}" data-action="open-land" data-id="${s.id}">
+      ${mon(s)}
+      <div class="land-main">
+        <div class="land-name">${s.land}<span class="small dim">（${s.name}）</span></div>
+        ${done ? `<div class="small gold-t">平定済み 👑</div>` : `<div class="small">攻略中：<b>${cur.name}</b>　残り兵力 ${fmtMin(left)}</div>
+        ${bar(min - prevH * 60, (cur.hours - prevH) * 60, "shu")}`}
+        <div class="small dim">落城 ${n}/${CASTLES.length}・累計 ${fmtMin(min)}</div>
+      </div>
+    </button>`;
   }
   function viewHome() {
-    const t = state.today;
+    const rs = recsOn(dateKey());
     return `
       ${playerCard()}
-      <section class="today">
-        <div><b>${t.minutes}</b><span>分 勉強</span></div>
-        <div><b>${t.correct}</b><span>問 正解</span></div>
-        <div><b>${(state.log[t.date] || {}).xp || 0}</b><span>XP 獲得</span></div>
-        <div><b>×${multiplier().toFixed(1)}</b><span>XP倍率</span></div>
-      </section>
-      ${dailyCard()}
-      <section class="card">
-        <h2>🗺️ 科目ワールド</h2>
-        ${subjectCards()}
-      </section>
-      ${state.wrong.length ? `<button class="btn wide review" data-action="review">🔁 復習クエスト（間違えた問題 ${state.wrong.length}問）</button>` : ""}
-    `;
-  }
-
-  // ===== ビュー: クエスト一覧 =====
-  function viewQuests() {
-    return `
-      <h1 class="page-title">⚔️ クエストボード</h1>
-      <p class="muted">科目を選んでクエストを受注しよう。全クエストをクリアするとボスが出現！</p>
-      ${subjectCards()}
-      <section class="card">
-        <h2>🔁 復習クエスト</h2>
-        <p class="muted small">間違えた問題が自動でストックされます。正解するとリストから消えます。</p>
-        ${state.wrong.length
-          ? `<button class="btn primary wide" data-action="review">受注する（${state.wrong.length}問ストック中）</button>`
-          : `<p>ストックはありません。いい調子！</p>`}
+      <div class="today">
+        <div><b>${fmtMin(sumMin(rs))}</b><span>本日の修練</span></div>
+        <div><b>${rs.length}</b><span>本日の出陣</span></div>
+        <div><b>${rs.reduce((a, r) => a + r.xp, 0)}</b><span>本日の戦功</span></div>
+        <div><b>×${multiplier().toFixed(1)}</b><span>連戦の勢い</span></div>
+      </div>
+      <button class="btn shu big" data-action="nav" data-tab="record">⚔️ 出陣する（勉強を記録）</button>
+      ${dailyPanel()}
+      <section class="panel">
+        <h2><span class="h-mark">陣</span>攻略中の国</h2>
+        <div class="lands">${state.exams.map((id) => landCard(subjById[id])).join("") || `<p class="dim">「戦績」の設定で受験科目を選んでください。</p>`}</div>
       </section>`;
   }
 
-  // ===== ビュー: 科目マップ =====
-  function viewSubject() {
-    const s = subjById[route.id], st = state.subjects[s.id];
-    const allCleared = st.stars.every((x) => x > 0);
-    const nodes = s.chapters.map((c, i) => {
-      const unlocked = i === 0 || st.stars[i - 1] > 0;
-      const stars = st.stars[i];
-      return `<div class="node ${unlocked ? "" : "locked"} ${stars ? "cleared" : ""}">
-        <div class="node-num">${unlocked ? i + 1 : "🔒"}</div>
-        <div class="node-body">
-          <div class="node-title">${c.title}</div>
-          <div class="small muted">${c.desc}・${c.questions.length}問</div>
-          ${starsHtml(stars)}
-        </div>
-        ${unlocked ? `<button class="btn ${stars ? "" : "primary"}" data-action="start-chapter" data-id="${s.id}" data-ch="${i}">${stars ? "再挑戦" : "受注"}</button>` : ""}
-      </div>`;
-    }).join(`<div class="path"></div>`);
-    return `
-      <button class="back" data-action="nav" data-tab="quests">← クエストボード</button>
-      <section class="card subj-head" style="--c:${s.color}">
-        <div class="subj-icon big">${s.icon}</div>
-        <div>
-          <h1>${s.name}</h1>
-          <div>Lv.${subjLevel(st.xp)}・ランク <b class="rank r${subjRank(s.id)}">${subjRank(s.id)}</b>・勉強時間 ${st.minutes}分</div>
-        </div>
-      </section>
-      <div class="map" style="--c:${s.color}">
-        ${nodes}
-        <div class="path"></div>
-        <div class="node boss ${allCleared ? "" : "locked"} ${st.boss ? "cleared" : ""}">
-          <div class="node-num boss-icon">${allCleared ? s.boss.icon : "❓"}</div>
-          <div class="node-body">
-            <div class="node-title">BOSS: ${allCleared ? s.boss.name : "？？？"}</div>
-            <div class="small muted">${allCleared ? "科目全体から出題。3回ミスで敗北！" : "全クエストをクリアすると出現"}</div>
-            ${st.boss ? `<div class="small gold-text">👑 撃破済み</div>` : ""}
-          </div>
-          ${allCleared ? `<button class="btn danger" data-action="start-boss" data-id="${s.id}">挑む</button>` : ""}
-        </div>
-      </div>`;
+  // ===== 出陣（記録） =====
+  let form = { subject: null, kind: "theory", minutes: 30 };
+  let tick = null;
+  function chips(list, sel, action, label) {
+    return `<div class="chips">${list.map((x) => `<button type="button" class="chip ${x.id === sel ? "on" : ""}" data-action="${action}" data-id="${x.id}" ${x.color ? `style="--c:${x.color}"` : ""}>${label(x)}</button>`).join("")}</div>`;
   }
-
-  // ===== クイズ =====
-  function prepQuestion(q) {
-    const order = q.type === "tf" ? [0, 1] : shuffle(q.choices.map((_, i) => i));
-    return { q, order };
-  }
-  function startSession(mode, opts) {
-    let qs;
-    if (mode === "chapter") qs = shuffle(subjById[opts.subject].chapters[opts.ch].questions);
-    else if (mode === "boss") qs = shuffle(subjById[opts.subject].chapters.flatMap((c) => c.questions));
-    else qs = shuffle(state.wrong.map((id) => qById[id]).filter(Boolean)).slice(0, 6);
-    if (!qs.length) return;
-    session = {
-      mode, ...opts,
-      items: qs.map(prepQuestion),
-      idx: 0, correct: 0, answered: null, xp: 0,
-      bossHp: mode === "boss" ? subjById[opts.subject].boss.hp : 0,
-      lives: 3, subjectsTouched: new Set(),
-    };
-    go("quiz");
-  }
-  function viewQuiz() {
-    const ss = session;
-    if (!ss) return viewHome();
-    const item = ss.items[ss.idx];
-    const q = item.q, sub = subjById[q.subject];
-    let header;
-    if (ss.mode === "boss") {
-      const boss = sub.boss;
-      header = `<div class="boss-stage">
-        <div class="boss-sprite ${ss.answered && ss.answered.ok ? "hit" : ""}">${boss.icon}</div>
-        <div class="boss-name">${boss.name}</div>
-        ${bar(ss.bossHp, boss.hp, "#ef476f")}
-        <div class="small">HP ${ss.bossHp} / ${boss.hp}</div>
-        <div class="lives">${"❤️".repeat(ss.lives)}${"🖤".repeat(3 - ss.lives)}</div>
-      </div>`;
-    } else {
-      const title = ss.mode === "review" ? "復習クエスト" : `${sub.name}：${sub.chapters[ss.ch].title}`;
-      header = `<div class="quiz-head">
-        <div class="small muted">${title}</div>
-        <div class="dots">${ss.items.map((_, i) => `<i class="${i < ss.idx ? "done" : i === ss.idx ? "cur" : ""}"></i>`).join("")}</div>
-      </div>`;
-    }
-    const a = ss.answered;
-    return `
-      <div class="quiz">
-        <button class="back" data-action="quit">✕ 撤退する</button>
-        ${header}
-        <section class="card question">
-          <div class="q-tag" style="background:${sub.color}">${sub.short} ・ ${q.type === "tf" ? "○×" : "4択"}</div>
-          <p class="q-text">${q.q}</p>
-          <div class="choices ${q.type === "tf" ? "tf" : ""}">
-            ${item.order.map((ci) => {
-              let cls = "";
-              if (a) {
-                if (ci === q.answer) cls = "correct";
-                else if (ci === a.choice) cls = "wrong";
-                else cls = "dim";
-              }
-              return `<button class="choice ${cls}" data-action="answer" data-ci="${ci}" ${a ? "disabled" : ""}>${q.choices[ci]}</button>`;
-            }).join("")}
-          </div>
-          ${a ? `<div class="feedback ${a.ok ? "ok" : "ng"}">
-              <div class="fb-title">${a.ok ? `⭕ 正解！ <span class="gold-text">+${a.xp} XP</span>` : "❌ 不正解…"}</div>
-              <p>${q.exp}</p>
-            </div>
-            <button class="btn primary wide" data-action="next">${isLast() ? "結果を見る" : "次へ →"}</button>` : ""}
-        </section>
-      </div>`;
-  }
-  function isLast() {
-    const ss = session;
-    if (ss.mode === "boss") return ss.bossHp <= 0 || ss.lives <= 0 || ss.idx >= ss.items.length - 1;
-    return ss.idx >= ss.items.length - 1;
-  }
-  function answer(ci, btn) {
-    const ss = session;
-    if (!ss || ss.answered) return;
-    const q = ss.items[ss.idx].q;
-    const ok = ci === q.answer;
-    let xp = 0;
-    state.stats.answered++;
-    markActive();
-    if (!state.today.subjects.includes(q.subject)) state.today.subjects.push(q.subject);
-    if (ok) {
-      ss.correct++;
-      state.stats.correct++;
-      state.today.correct++;
-      logToday("correct", 1);
-      xp = gainXP(XP.correct * multiplier(), { subject: q.subject });
-      ss.xp += xp;
-      state.wrong = state.wrong.filter((id) => id !== q.id);
-      if (ss.mode === "boss") ss.bossHp--;
-    } else {
-      if (!state.wrong.includes(q.id)) state.wrong.push(q.id);
-      if (ss.mode === "boss") ss.lives--;
-    }
-    ss.answered = { choice: ci, ok, xp };
-    commit();
-    render();
-    if (ok) floatXP(xp, $(".feedback"));
-    $(".feedback")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-  function next() {
-    const ss = session;
-    if (isLast()) return finishSession();
-    ss.idx++;
-    ss.answered = null;
-    render();
-    window.scrollTo(0, 0);
-  }
-  function finishSession() {
-    const ss = session;
-    const total = ss.mode === "boss" ? ss.idx + 1 : ss.items.length;
-    const rate = ss.correct / total;
-    const res = { mode: ss.mode, subject: ss.subject, ch: ss.ch, correct: ss.correct, total, xp: ss.xp, bonus: 0, cleared: false, stars: 0, newBest: false };
-    if (ss.mode === "chapter") {
-      const st = state.subjects[ss.subject];
-      const stars = rate === 1 ? 3 : rate >= 0.8 ? 2 : rate >= 0.6 ? 1 : 0;
-      res.stars = stars;
-      if (stars > 0) {
-        res.cleared = true;
-        const first = st.stars[ss.ch] === 0;
-        res.newBest = stars > st.stars[ss.ch];
-        res.unlocked = first && ss.ch + 1 < subjById[ss.subject].chapters.length;
-        res.bossAppear = first && st.stars.filter((x) => x > 0).length === st.stars.length - 1;
-        st.stars[ss.ch] = Math.max(st.stars[ss.ch], stars);
-        res.bonus = gainXP((first ? XP.chapterFirst : XP.chapterClear) + stars * XP.perStar, { subject: ss.subject });
-        state.stats.clears++;
-        state.today.clears++;
-        if (stars === 3) { state.stats.perfects++; state.today.perfects++; }
-      }
-    } else if (ss.mode === "boss") {
-      const st = state.subjects[ss.subject];
-      if (ss.bossHp <= 0) {
-        res.cleared = true;
-        res.bonus = gainXP(st.boss ? XP.bossAgain : XP.bossFirst, { subject: ss.subject });
-        res.firstBoss = !st.boss;
-        st.boss = true;
-        state.stats.bossWins++;
-        state.stats.clears++;
-        state.today.clears++;
-      }
-    } else {
-      if (rate >= 0.6) {
-        res.cleared = true;
-        res.bonus = gainXP(XP.chapterClear);
-        state.stats.clears++;
-        state.today.clears++;
-        if (rate === 1) { state.stats.perfects++; state.today.perfects++; }
-      }
-    }
-    session = null;
-    route = { name: "result", res };
-    commit();
-    render();
-    window.scrollTo(0, 0);
-  }
-  function viewResult() {
-    const r = route.res;
-    const sub = r.subject ? subjById[r.subject] : null;
-    let headline, art;
-    if (r.mode === "boss") {
-      headline = r.cleared ? `${sub.boss.name}を倒した！` : "ボスに敗れてしまった…";
-      art = r.cleared ? "🏆" : "💫";
-    } else {
-      headline = r.cleared ? "クエストクリア！" : "クエスト失敗…";
-      art = r.cleared ? "🎊" : "📖";
-    }
-    const retry = r.mode === "chapter"
-      ? `<button class="btn" data-action="start-chapter" data-id="${r.subject}" data-ch="${r.ch}">もう一度</button>`
-      : r.mode === "boss" ? `<button class="btn" data-action="start-boss" data-id="${r.subject}">再戦する</button>` : "";
-    return `
-      <section class="card result ${r.cleared ? "win" : "lose"}">
-        <div class="result-art">${art}</div>
-        <h1>${headline}</h1>
-        ${r.mode === "chapter" ? `<div class="result-stars">${starsHtml(r.stars)}</div>` : ""}
-        <div class="result-score">${r.correct} / ${r.total} 問正解</div>
-        <div class="result-xp">
-          <div>正解ボーナス <b>+${r.xp} XP</b></div>
-          ${r.bonus ? `<div>クリア報酬 <b>+${r.bonus} XP</b></div>` : ""}
-        </div>
-        ${r.newBest && r.stars ? `<div class="pill done">ベスト記録更新！</div>` : ""}
-        ${r.unlocked ? `<div class="notice">🔓 次のクエストが解放された！</div>` : ""}
-        ${r.bossAppear ? `<div class="notice danger">⚠️ ボス「${sub.boss.name}」が出現した！</div>` : ""}
-        ${r.firstBoss ? `<div class="notice">👑 ${sub.name}のボスを初撃破！</div>` : ""}
-        ${!r.cleared ? `<p class="muted">${r.mode === "boss" ? "復習クエストで弱点を克服して再挑戦しよう。" : "6割以上の正解でクリア。解説を読んで再挑戦！"}</p>` : ""}
-        <div class="btn-row">
-          ${retry}
-          ${sub ? `<button class="btn primary" data-action="open-subject" data-id="${sub.id}">マップへ</button>`
-                : `<button class="btn primary" data-action="nav" data-tab="home">ホームへ</button>`}
-        </div>
-      </section>`;
-  }
-
-  // ===== ビュー: 勉強タイマー =====
-  let tickHandle = null;
-  function viewStudy() {
+  function viewRecord() {
+    const exams = state.exams.length ? state.exams.map((id) => subjById[id]) : SUBJECTS;
+    if (!form.subject || !exams.find((s) => s.id === form.subject)) form.subject = exams[0].id;
     const tm = state.timer;
-    const days = [...Array(7)].map((_, i) => addDays(dateKey(), i - 6));
-    const maxMin = Math.max(30, ...days.map((d) => (state.log[d] || {}).minutes || 0));
-    const subjOpts = SUBJECTS.map((s) => `<option value="${s.id}">${s.icon} ${s.name}</option>`).join("");
+    const recent = state.records.slice(0, 15);
     return `
-      <h1 class="page-title">⏱️ 修行の間</h1>
-      <p class="muted">テキストや問題集での勉強もここで記録すればXPになります（1分＝${XP.perMinute}XP）。</p>
-      <section class="card timer-card">
+      <h1 class="page-title"><span class="h-mark">陣</span>出陣</h1>
+      <p class="dim">テキスト・問題集・過去問など、手元の教材で勉強した時間を記録しよう。1分＝${XP_PER_MIN}戦功（連戦で増加）。</p>
+      <section class="panel">
+        <h2>攻める国</h2>
+        ${chips(exams, form.subject, "pick-subject", (s) => `${mon(s, "sm")} ${s.name}`)}
+        <h2>兵科（勉強の種類）</h2>
+        ${chips(KINDS, form.kind, "pick-kind", (k) => `${k.icon} ${k.name}`)}
+        <input id="f-memo" class="memo" maxlength="60" placeholder="教材・範囲メモ（例：理論マスター 第3章）" value="${esc(form.memo || "")}">
+      </section>
+
+      <section class="panel timer-panel">
+        <h2><span class="h-mark">刻</span>陣太鼓タイマー</h2>
         ${tm ? `
-          <div class="small muted">${subjById[tm.subject].icon} ${subjById[tm.subject].name} を修行中…</div>
-          <div class="timer-ring"><div id="timer-text" class="timer-text">--:--</div></div>
-          ${bar(0, 1)}
+          <div class="small dim">${subjById[tm.subject].name}・${kindById[tm.kind].name} 修練中${tm.memo ? `（${esc(tm.memo)}）` : ""}</div>
+          <div class="drum"><div id="timer-text">--:--</div></div>
+          ${bar(0, 1, "shu")}
           <div class="btn-row">
-            <button class="btn" data-action="timer-stop">途中で終える（経過分を記録）</button>
-            <button class="btn ghost" data-action="timer-cancel">キャンセル</button>
+            <button class="btn shu" data-action="timer-stop">ここで引き上げる（経過分を記録）</button>
+            <button class="btn ghost" data-action="timer-cancel">取りやめ</button>
           </div>` : `
-          <label>科目<select id="t-subj">${subjOpts}</select></label>
-          <div class="presets">
-            ${[15, 25, 50, 90].map((m) => `<button class="btn ${m === 25 ? "primary" : ""}" data-action="timer-start" data-min="${m}">${m}分</button>`).join("")}
-          </div>
-          <p class="small muted">25分集中＋5分休憩の「ポモドーロ」がおすすめ。タブを閉じてもタイマーは続きます。</p>`}
+          <div class="presets">${[25, 50, 90, 120].map((m) => `<button class="btn ${m === 25 ? "shu" : ""}" data-action="timer-start" data-min="${m}">${m}分</button>`).join("")}</div>
+          <p class="small dim">時間が来ると上の内容で自動記録されます。画面を閉じても時間は進みます。</p>`}
       </section>
-      <section class="card">
-        <h2>✍️ 勉強を手動で記録</h2>
-        <form id="manual" class="manual">
-          <select id="m-subj">${subjOpts}</select>
-          <input id="m-min" type="number" min="1" max="600" placeholder="分" required>
-          <button class="btn primary" type="submit">記録</button>
-        </form>
+
+      <section class="panel">
+        <h2><span class="h-mark">記</span>終えた修練を記録する</h2>
+        <div class="min-row">
+          <button class="btn" data-action="min-add" data-min="-15">−15</button>
+          <input id="f-min" type="number" inputmode="numeric" min="1" max="720" value="${form.minutes}">
+          <span>分</span>
+          <button class="btn" data-action="min-add" data-min="15">＋15</button>
+          <button class="btn" data-action="min-add" data-min="60">＋60</button>
+        </div>
+        <button class="btn shu big" data-action="record">記録して戦功を得る</button>
       </section>
-      <section class="card">
-        <h2>📊 直近7日間の勉強時間</h2>
-        <div class="chart">
-          ${days.map((d) => {
-            const m = (state.log[d] || {}).minutes || 0;
-            return `<div class="col"><div class="col-val">${m || ""}</div><div class="col-bar" style="height:${(m / maxMin) * 100}%"></div><div class="col-lbl">${d.slice(8)}日</div></div>`;
-          }).join("")}
-        </div>
-        <div class="subj-minutes">
-          ${SUBJECTS.map((s) => `<div><span>${s.icon} ${s.short}</span>${bar(state.subjects[s.id].minutes, Math.max(60, ...SUBJECTS.map((x) => state.subjects[x.id].minutes)), s.color)}<span class="small">${state.subjects[s.id].minutes}分</span></div>`).join("")}
-        </div>
+
+      <section class="panel">
+        <h2><span class="h-mark">録</span>最近の出陣記録</h2>
+        ${recent.length ? `<ul class="log">${recent.map((r) => `<li>
+            ${mon(subjById[r.subject], "sm")}
+            <div class="log-main">
+              <div><b>${subjById[r.subject].name}</b>・${kindById[r.kind].name}　${fmtMin(r.minutes)}</div>
+              <div class="small dim">${r.date.slice(5).replace("-", "/")}${r.memo ? `　${esc(r.memo)}` : ""}</div>
+            </div>
+            <span class="reward">＋${r.xp}</span>
+            <button class="x" data-action="del-record" data-id="${r.id}" title="削除">✕</button>
+          </li>`).join("")}</ul>` : `<p class="dim">まだ記録がありません。最初の出陣を！</p>`}
       </section>`;
   }
-  function addStudy(subject, minutes, anchor) {
-    minutes = Math.max(0, Math.min(600, Math.floor(minutes)));
-    if (!minutes) return;
-    markActive();
-    state.stats.minutes += minutes;
-    state.subjects[subject].minutes += minutes;
-    state.today.minutes += minutes;
-    if (!state.today.subjects.includes(subject)) state.today.subjects.push(subject);
-    logToday("minutes", minutes);
-    const xp = gainXP(minutes * XP.perMinute, { subject });
-    toast(`📚 ${subjById[subject].name} ${minutes}分 記録！ +${xp} XP`);
-    floatXP(xp, anchor);
-  }
-  function startTimerTick() {
-    clearInterval(tickHandle);
+  function startTick() {
+    clearInterval(tick);
     if (!state.timer) return;
-    const tick = () => {
+    const step = () => {
       const tm = state.timer;
-      if (!tm) return clearInterval(tickHandle);
+      if (!tm) { clearInterval(tick); return; }
       const left = tm.endAt - Date.now();
       if (left <= 0) {
-        clearInterval(tickHandle);
+        clearInterval(tick);
         state.timer = null;
-        addStudy(tm.subject, tm.minutes);
-        queueModal({ kind: "badge", html: `<div class="lvup-burst small">修行完了！</div><div class="lvup-avatar">🧘</div><p>${tm.minutes}分の集中、お見事！少し休憩しよう。</p>` });
-        commit();
-        if (route.name === "study") render();
+        document.title = "税法戦記";
+        addRecord(tm);
+        queueModal(`<div class="m-kicker">陣太鼓</div><div class="m-title">勝 鬨</div><div class="m-castle">🥁</div><p>${tm.minutes}分の修練、見事なり！<br>しばし休息をとられよ。</p>`);
+        if (route === "record") render();
         return;
       }
+      const s = Math.ceil(left / 1000);
+      const txt = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      document.title = `${txt} 修練中｜税法戦記`;
       const el = $("#timer-text");
       if (el) {
-        const s = Math.ceil(left / 1000);
-        el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-        const fill = $(".timer-card .bar-fill");
-        if (fill) fill.style.width = `${100 - (left / (tm.minutes * 60000)) * 100}%`;
-        document.title = `${el.textContent} 修行中 | 税法クエスト`;
+        el.textContent = txt;
+        const f = $(".timer-panel .bar-fill");
+        if (f) f.style.width = `${100 - (left / (tm.minutes * 60000)) * 100}%`;
       }
     };
-    tick();
-    tickHandle = setInterval(tick, 1000);
+    step();
+    tick = setInterval(step, 1000);
   }
 
-  // ===== ビュー: 冒険者の記録 =====
-  function viewProfile() {
-    const s = state.stats;
-    const acc = s.answered ? Math.round((s.correct / s.answered) * 100) : 0;
+  // ===== 任務 =====
+  function viewQuests() {
+    if (!questTab || !subjById[questTab]) questTab = state.exams[0] || SUBJECTS[0].id;
+    const s = subjById[questTab];
+    const n = state.castles[s.id], min = subjMinutes(s.id);
+    const custom = state.custom;
+    return `
+      <h1 class="page-title"><span class="h-mark">令</span>任務</h1>
+      ${dailyPanel()}
+      ${weeklyPanel()}
+
+      <section class="panel scroll">
+        <h2><span class="h-mark">誓</span>己が任務<span class="small dim">教材の目標を自分で立てる</span></h2>
+        <form id="custom-form" class="custom-form">
+          <input id="c-title" maxlength="40" placeholder="例：法人税 理論マスター1〜10を暗記" required>
+          <div class="custom-opts">
+            <select id="c-subj">${SUBJECTS.map((x) => `<option value="${x.id}" ${x.id === questTab ? "selected" : ""}>${x.name}</option>`).join("")}</select>
+            <select id="c-size">${CUSTOM_SIZES.map((z) => `<option value="${z.id}" ${z.id === "m" ? "selected" : ""}>${z.name}（＋${z.xp}・${z.hint}）</option>`).join("")}</select>
+            <button class="btn shu" type="submit">誓う</button>
+          </div>
+        </form>
+        <ul class="quests">
+          ${custom.filter((c) => !c.done).map((c) => {
+            const z = CUSTOM_SIZES.find((x) => x.id === c.size);
+            return `<li><div class="q-main">${mon(subjById[c.subject], "sm")} <span class="q-label">${esc(c.title)}</span></div>
+              <button class="btn gold" data-action="custom-done" data-id="${c.id}">達成 ＋${z.xp}</button>
+              <button class="x" data-action="custom-del" data-id="${c.id}" title="削除">✕</button></li>`;
+          }).join("") || `<li class="dim small">立てた任務はまだありません。</li>`}
+          ${custom.filter((c) => c.done).slice(0, 5).map((c) => `<li class="claimed"><div class="q-main">${mon(subjById[c.subject], "sm")} <span class="q-label">${esc(c.title)}</span></div><span class="hanko">済</span></li>`).join("")}
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2><span class="h-mark">城</span>城攻め<span class="small dim">科目ごとの累計時間で城が落ちる</span></h2>
+        <div class="tabs">${SUBJECTS.map((x) => `<button class="tab ${x.id === questTab ? "on" : ""}" style="--c:${x.color}" data-action="open-land" data-id="${x.id}">${mon(x, "sm")}${x.name.replace("税法", "")}</button>`).join("")}</div>
+        <div class="castle-map" style="--c:${s.color}">
+          ${CASTLES.map((c, i) => {
+            const prevH = i ? CASTLES[i - 1].hours : 0;
+            const status = i < n ? "fallen" : i === n ? "siege" : "far";
+            return `<div class="castle ${status}">
+              <div class="c-icon">${status === "fallen" ? "🏯" : status === "siege" ? "⚔️" : "🏯"}</div>
+              <div class="c-main">
+                <div class="c-name">${c.name}${status === "fallen" ? `<span class="hanko sm">落</span>` : ""}</div>
+                <div class="small dim">累計 ${c.hours}時間で攻略・戦功 ＋${CASTLE_XP(i)}</div>
+                ${status === "siege" ? `${bar(min - prevH * 60, (c.hours - prevH) * 60, "shu")}<div class="small">残り兵力 ${fmtMin(Math.max(0, c.hours * 60 - min))}</div>` : ""}
+              </div>
+            </div>`;
+          }).join(`<div class="road"></div>`)}
+        </div>
+      </section>`;
+  }
+
+  // ===== 戦績 =====
+  function viewStats() {
+    const days = [...Array(14)].map((_, i) => addDays(dateKey(), i - 13));
+    const dm = days.map((d) => sumMin(recsOn(d)));
+    const max = Math.max(60, ...dm);
+    const total = totalMinutes();
+    const bySubj = SUBJECTS.map((s) => [s, subjMinutes(s.id)]);
+    const maxS = Math.max(60, ...bySubj.map((x) => x[1]));
+    const byKind = KINDS.map((k) => [k, sumMin(state.records.filter((r) => r.kind === k.id))]);
+    const activeDays = new Set(state.records.map((r) => r.date)).size;
+    const li = levelInfo(state.xp);
     return `
       ${playerCard()}
-      <section class="card">
-        <h2>📈 ステータス</h2>
+      <section class="panel">
+        <h2><span class="h-mark">績</span>戦績</h2>
         <div class="stats">
-          <div><b>${s.correct}</b><span>累計正解</span></div>
-          <div><b>${acc}%</b><span>正答率</span></div>
-          <div><b>${Math.floor(s.minutes / 60)}h${s.minutes % 60}m</b><span>累計勉強</span></div>
-          <div><b>${s.clears}</b><span>クリア数</span></div>
-          <div><b>${state.streak.best}</b><span>最長連続日数</span></div>
-          <div><b>${s.bossWins}</b><span>ボス撃破</span></div>
+          <div><b>${fmtMin(total)}</b><span>累計修練</span></div>
+          <div><b>${activeDays}</b><span>出陣日数</span></div>
+          <div><b>${state.streak.best}</b><span>最長連戦</span></div>
+          <div><b>${state.xp}</b><span>総戦功</span></div>
+          <div><b>${achv().castles}</b><span>落とした城</span></div>
+          <div><b>${activeDays ? fmtMin(Math.round(total / activeDays)) : "0分"}</b><span>1日平均</span></div>
         </div>
       </section>
-      <section class="card">
-        <h2>🏅 実績バッジ <span class="muted small">${Object.keys(state.badges).length}/${BADGES.length}</span></h2>
-        <div class="badges">
-          ${BADGES.map((b) => `<div class="badge ${state.badges[b.id] ? "got" : ""}" title="${b.desc}">
-            <div class="b-icon">${state.badges[b.id] ? b.icon : "🔒"}</div>
-            <div class="b-name">${b.name}</div>
-            <div class="b-desc">${b.desc}</div>
-          </div>`).join("")}
-        </div>
+      <section class="panel">
+        <h2>直近14日の修練</h2>
+        <div class="chart">${days.map((d, i) => `<div class="col"><div class="col-v">${dm[i] || ""}</div><div class="col-b ${d === dateKey() ? "today" : ""}" style="height:${(dm[i] / max) * 100}%"></div><div class="col-l">${Number(d.slice(8))}</div></div>`).join("")}</div>
+        <h2 class="mt">国ごとの修練</h2>
+        <div class="hbars">${bySubj.map(([s, m]) => `<div>${mon(s, "sm")}<span>${s.name}</span>${bar(m, maxS, "shu")}<span class="small">${fmtMin(m)}</span></div>`).join("")}</div>
+        <h2 class="mt">兵科の内訳</h2>
+        <div class="hbars">${byKind.map(([k, m]) => `<div><span>${k.icon}</span><span>${k.name}</span>${bar(m, Math.max(60, ...byKind.map((x) => x[1])), "gold")}<span class="small">${fmtMin(m)}</span></div>`).join("")}</div>
       </section>
-      <section class="card">
-        <h2>🎖️ 称号ロード</h2>
-        <ol class="titles">
-          ${TITLES.map((t) => `<li class="${levelInfo(state.xp).lv >= t.lv ? "got" : ""}"><span>${t.avatar}</span> Lv.${t.lv} ${t.name}</li>`).join("")}
-        </ol>
+      <section class="panel">
+        <h2><span class="h-mark">感</span>感状（実績）<span class="small dim">${Object.keys(state.badges).length}/${BADGES.length}</span></h2>
+        <div class="badges">${BADGES.map((b) => `<div class="badge ${state.badges[b.id] ? "got" : ""}"><div class="seal">${state.badges[b.id] ? b.mon : "？"}</div><div class="b-name">${b.name}</div><div class="b-desc">${b.desc}</div></div>`).join("")}</div>
       </section>
-      <section class="card">
-        <h2>⚙️ 設定</h2>
-        <form id="name-form" class="manual">
-          <input id="name-input" maxlength="16" placeholder="冒険者の名前" value="${esc(state.name)}">
-          <button class="btn primary" type="submit">保存</button>
+      <section class="panel">
+        <h2><span class="h-mark">位</span>出世の道</h2>
+        <ol class="ranks">${RANKS.map((r) => `<li class="${li.lv >= r.lv ? "got" : ""}"><span>Lv.${r.lv}</span>${r.name}</li>`).join("")}</ol>
+      </section>
+      <section class="panel">
+        <h2><span class="h-mark">設</span>設定</h2>
+        <form id="profile-form" class="settings">
+          <label>名乗り<input id="p-name" maxlength="16" placeholder="例：税理 太郎" value="${esc(state.name)}"></label>
+          <label>旗印（一文字）<input id="p-banner" maxlength="1" value="${esc(state.banner)}"></label>
+          <div class="lbl">受験科目（攻める国）</div>
+          <div class="checks">${SUBJECTS.map((s) => `<label class="check"><input type="checkbox" name="exam" value="${s.id}" ${state.exams.includes(s.id) ? "checked" : ""}>${mon(s, "sm")} ${s.name}</label>`).join("")}</div>
+          <button class="btn shu" type="submit">保存</button>
         </form>
         <div class="btn-row">
-          <button class="btn" data-action="export">データを書き出す</button>
-          <label class="btn">データを読み込む<input id="import" type="file" accept="application/json" hidden></label>
-          <button class="btn danger" data-action="reset">リセット</button>
+          <button class="btn" data-action="export">記録を書き出す</button>
+          <label class="btn">記録を読み込む<input id="import" type="file" accept="application/json" hidden></label>
+          <button class="btn ghost" data-action="reset">初期化</button>
         </div>
-        <p class="small muted">データはこの端末のブラウザに保存されます。機種変更時は書き出し→読み込みで引き継げます。</p>
+        <p class="small dim">記録はこの端末のブラウザに保存されます。機種変更時は書き出し→読み込みで引き継げます。</p>
       </section>`;
   }
 
   // ===== イベント =====
+  const readForm = () => {
+    const memo = $("#f-memo"), min = $("#f-min");
+    if (memo) form.memo = memo.value.trim();
+    if (min) form.minutes = Number(min.value) || 0;
+  };
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-action]");
     if (!el) return;
-    const { action, id, ch, ci, tab, min } = el.dataset;
+    const { action, id, tab, min } = el.dataset;
     switch (action) {
       case "nav": go(tab); break;
-      case "open-subject": go("subject", { id }); break;
-      case "start-chapter": startSession("chapter", { subject: id, ch: Number(ch) }); break;
-      case "start-boss": startSession("boss", { subject: id }); break;
-      case "review": startSession("review", {}); break;
-      case "answer": answer(Number(ci), el); break;
-      case "next": next(); break;
-      case "quit":
-        if (confirm("クエストから撤退しますか？（獲得済みのXPは残ります）")) {
-          const sid = session && session.subject;
-          session = null;
-          sid ? go("subject", { id: sid }) : go("home");
-        }
-        break;
-      case "claim": {
-        const q = DAILY_POOL.find((x) => x.id === id);
-        if (!q || state.daily.claimed.includes(id) || dailyProgress(q) < q.target) break;
-        state.daily.claimed.push(id);
-        const xp = gainXP(q.xp);
-        floatXP(xp, el);
-        commit(); render();
+      case "open-land": questTab = id; if (route !== "quests") go("quests"); else render(); break;
+      case "pick-subject": readForm(); form.subject = id; render(); break;
+      case "pick-kind": readForm(); form.kind = id; render(); break;
+      case "min-add": readForm(); form.minutes = Math.max(5, Math.min(720, form.minutes + Number(min))); render(); break;
+      case "record": {
+        readForm();
+        if (!form.minutes || form.minutes < 1) { toast("時間を入力してください"); break; }
+        const rec = addRecord({ subject: form.subject, kind: form.kind, minutes: form.minutes, memo: form.memo });
+        if (rec) { floatXP(rec.xp, el); render(); }
         break;
       }
-      case "chest": {
-        if (state.daily.bonus) break;
-        state.daily.bonus = true;
-        state.stats.dailyAll++;
-        const xp = gainXP(XP.dailyAllBonus);
-        floatXP(xp, el);
-        toast("🎁 宝箱を開けた！");
-        commit(); render();
+      case "del-record": {
+        const r = state.records.find((x) => x.id === id);
+        if (r && confirm(`${subjById[r.subject].name} ${fmtMin(r.minutes)} の記録を削除しますか？（得た戦功も差し引かれます）`)) {
+          state.records = state.records.filter((x) => x.id !== id);
+          state.xp = Math.max(0, state.xp - r.xp);
+          save(); render();
+        }
         break;
       }
       case "timer-start": {
+        readForm();
         const m = Number(min);
-        state.timer = { subject: $("#t-subj").value, startAt: Date.now(), endAt: Date.now() + m * 60000, minutes: m };
+        state.timer = { subject: form.subject, kind: form.kind, memo: form.memo || "", startAt: Date.now(), endAt: Date.now() + m * 60000, minutes: m };
         save(); render();
         break;
       }
       case "timer-stop": {
-        const tm = state.timer;
-        if (!tm) break;
+        const tm = state.timer; if (!tm) break;
         const elapsed = Math.floor((Date.now() - tm.startAt) / 60000);
-        state.timer = null;
-        clearInterval(tickHandle);
-        document.title = "税法クエスト";
-        if (elapsed >= 1) addStudy(tm.subject, elapsed);
-        else toast("1分未満のため記録されませんでした");
-        commit(); render();
+        state.timer = null; clearInterval(tick); document.title = "税法戦記";
+        if (elapsed >= 1) addRecord({ ...tm, minutes: elapsed }); else toast("1分未満のため記録しませんでした");
+        save(); render();
         break;
       }
       case "timer-cancel":
-        if (confirm("タイマーをキャンセルしますか？（記録されません）")) {
-          state.timer = null;
-          clearInterval(tickHandle);
-          document.title = "税法クエスト";
-          save(); render();
-        }
+        if (confirm("タイマーを取りやめますか？（記録されません）")) { state.timer = null; clearInterval(tick); document.title = "税法戦記"; save(); render(); }
+        break;
+      case "claim-daily":
+      case "claim-weekly": {
+        const daily = action === "claim-daily";
+        const q = (daily ? DAILY_POOL : WEEKLY).find((x) => x.id === id);
+        const box = daily ? state.daily : state.weekly;
+        const rs = daily ? recsOn(dateKey()) : weekRecords();
+        if (!q || box.claimed.includes(id) || progressOf(q, rs) < q.target) break;
+        box.claimed.push(id);
+        floatXP(gainXP(q.xp), el);
+        if (!daily && WEEKLY.every((w) => box.claimed.includes(w.id)) && !box.bonus) { box.bonus = true; state.counters.weeklyAll++; }
+        commit(); render();
+        break;
+      }
+      case "daily-bonus":
+        if (state.daily.bonus) break;
+        state.daily.bonus = true; state.counters.dailyAll++;
+        floatXP(gainXP(DAILY_ALL_BONUS), el);
+        commit(); render();
+        break;
+      case "custom-done": {
+        const c = state.custom.find((x) => x.id === id); if (!c || c.done) break;
+        c.done = true; c.doneAt = dateKey(); state.counters.customDone++;
+        floatXP(gainXP(CUSTOM_SIZES.find((z) => z.id === c.size).xp), el);
+        toast(`任務「${c.title}」達成！`);
+        commit(); render();
+        break;
+      }
+      case "custom-del":
+        if (confirm("この任務を取り下げますか？")) { state.custom = state.custom.filter((x) => x.id !== id); save(); render(); }
         break;
       case "close-modal": closeModal(); break;
       case "export": {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `taxquest-${dateKey()}.json`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+        a.download = `zeiho-senki-${dateKey()}.json`;
+        a.click(); URL.revokeObjectURL(a.href);
         break;
       }
       case "reset":
-        if (confirm("すべての進行状況を消去します。よろしいですか？")) {
-          state = defaultState();
-          save(); go("home");
-        }
+        if (confirm("すべての記録を消去します。よろしいですか？")) { state = defaultState(); save(); go("home"); }
         break;
     }
   });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (e.target.id === "manual") {
-      addStudy($("#m-subj").value, Number($("#m-min").value), e.target.querySelector("button"));
-      commit(); render();
-    } else if (e.target.id === "name-form") {
-      state.name = $("#name-input").value.trim().slice(0, 16);
-      save(); toast("名前を保存しました"); render();
+    if (e.target.id === "custom-form") {
+      const title = $("#c-title").value.trim(); if (!title) return;
+      state.custom.unshift({ id: Date.now().toString(36), title, subject: $("#c-subj").value, size: $("#c-size").value, done: false });
+      save(); toast("任務を誓った！"); render();
+    } else if (e.target.id === "profile-form") {
+      state.name = $("#p-name").value.trim().slice(0, 16);
+      state.banner = [...($("#p-banner").value.trim() || "税")][0];
+      const ex = [...document.querySelectorAll("input[name=exam]:checked")].map((x) => x.value);
+      if (!ex.length) { toast("受験科目を1つ以上選んでください"); return; }
+      state.exams = ex;
+      commit(); toast("設定を保存しました"); render();
     }
   });
   document.addEventListener("change", (e) => {
     if (e.target.id !== "import" || !e.target.files[0]) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(JSON.parse(reader.result)));
-        state = load();
-        toast("データを読み込みました");
-        go("home");
-      } catch (err) {
-        toast("読み込みに失敗しました");
-      }
+    const fr = new FileReader();
+    fr.onload = () => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(JSON.parse(fr.result))); state = load(); toast("記録を読み込みました"); go("home"); }
+      catch (err) { toast("読み込みに失敗しました"); }
     };
-    reader.readAsText(e.target.files[0]);
+    fr.readAsText(e.target.files[0]);
   });
-  // クイズ中は数字キーで回答
-  document.addEventListener("keydown", (e) => {
-    if (route.name !== "quiz" || !session) return;
-    if (session.answered && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); next(); return; }
-    const n = Number(e.key);
-    if (!session.answered && n >= 1) {
-      const btns = document.querySelectorAll(".choice");
-      if (btns[n - 1]) btns[n - 1].click();
-    }
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && route.name !== "quiz") render();
-  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#modal.show")) { readForm(); render(); } });
 
-  // 起動
-  ensureToday();
+  ensurePeriods();
   save();
   render();
-  if (state.timer) startTimerTick();
+  if (state.timer) startTick();
 })();
