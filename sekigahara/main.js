@@ -1,7 +1,7 @@
 {
-const $=i=>document.getElementById(i),cv=$('cv'),stage=$('stage');let g=cv.getContext('2d'),T=0,play=false,last=0,rate=1,cur=-1,dirty=true,started=false;
+const $=i=>document.getElementById(i),cv=$('cv'),stage=$('stage');let g=cv.getContext('2d'),T=0,play=false,last=0,rate=1,cur=-1,dirty=true,started=false,low=1,slow=0;
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-function size(){const r=stage.getBoundingClientRect();CSSW=r.width||1280;const q=Math.min(1.5,Math.max(.75,CSSW*Math.min(devicePixelRatio||1,2)/W));cv.width=Math.round(W*q);cv.height=Math.round(H*q);dirty=true}
+function size(){const r=stage.getBoundingClientRect();CSSW=r.width||1280;const q=Math.min(1.5,Math.max(.75,CSSW*Math.min(devicePixelRatio||1,2)/W))*low;cv.width=Math.round(W*q);cv.height=Math.round(H*q);dirty=true}
 const ro=new ResizeObserver(size);ro.observe(stage);
 const at=t=>{let a=0,b=SHOTS.length-1;while(a<b){const m=(a+b+1)>>1;SHOTS[m].at<=t?a=m:b=m-1}return a};
 function draw(){const i=at(T),s=SHOTS[i],t=T-s.at,q=cv.width/W;g.setTransform(q,0,0,q,0,0);g.globalAlpha=1;g.fillStyle=INK;g.fillRect(0,0,W,H);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();try{s.v(g,t,s.d,s)}catch(e){console.error(e)}g.restore();
@@ -11,7 +11,7 @@ function draw(){const i=at(T),s=SHOTS[i],t=T-s.at,q=cv.width/W;g.setTransform(q,
   $('who').textContent=s.s||'';$('who').className=E?'e':'w';$('line').textContent=s.l?`「${s.l}」`:s.n||'';$('line').className=s.l?'':'na';$('sub').hidden=!(s.l||s.n);$('kind').textContent=s.k?KIND[s.k]:'';$('kind').className='k'+(s.k||0);
   $('clock').textContent=S.c;$('place').textContent=S.p;$('scn').textContent=S.t;document.querySelectorAll('#chap button').forEach((b,j)=>{b.setAttribute('aria-current',j===s.sc);if(j===s.sc&&play){const p=b.parentNode;p.scrollTo({left:b.offsetLeft-p.clientWidth/2+b.clientWidth/2,behavior:'smooth'})}})}
  $('seek').value=T;$('seek').style.setProperty('--p',T/TOTAL*100+'%');$('time').textContent=mmss(T)+' / '+mmss(TOTAL)}
-function frame(n){requestAnimationFrame(frame);const dt=Math.min(.1,(n-last)/1000||0);last=n;const s=SHOTS[at(T)];if(play){const a=T;T=Math.min(TOTAL-.01,T+dt*rate);for(const q of SHOTS)if(q.fx&&q.at<=T&&q.at+q.d>=a)for(const [o,f] of q.fx)if(q.at+o>=a&&q.at+o<T)AU.fx(f);if(T>=TOTAL-.02)setPlay(false);dirty=true}AU.tick(s,play&&AU.on);if(dirty){dirty=false;draw()}}
+function frame(n){requestAnimationFrame(frame);const dt=Math.min(.1,(n-last)/1000||0);last=n;const s=SHOTS[at(T)];if(play){slow=dt>.045&&dt<.1?slow+1:Math.max(0,slow-.5);if(slow>40&&low>.55){low-=.2;slow=0;size()}const a=T;T=Math.min(TOTAL-.01,T+dt*rate);for(const q of SHOTS)if(q.fx&&q.at<=T&&q.at+q.d>=a)for(const [o,f] of q.fx)if(q.at+o>=a&&q.at+o<T)AU.fx(f);if(T>=TOTAL-.02)setPlay(false);dirty=true}AU.tick(s,play&&AU.on);if(dirty){dirty=false;draw()}}
 function setPlay(v){if(v){if(T>=TOTAL-.05)T=0;AU.init();if(!started){started=true;T=0;stage.classList.add('on')}}play=v;cur=-1;dirty=true;$('pp').textContent=v?'一時停止':'再生';$('pp').setAttribute('aria-pressed',v)}
 const go=t=>{T=cl(t,0,TOTAL-.02);cur=-1;dirty=true;if(!started){started=true;stage.classList.add('on')}};
 const shot=d=>{const i=at(T);go(SHOTS[cl(d<0&&T-SHOTS[i].at>1.5?i:i+d,0,SHOTS.length-1)].at+.001)};
@@ -29,7 +29,7 @@ $('ord').innerHTML=ORD.map(([c,n,a])=>`<section class="${c}"><h3>${n}</h3>${a.ma
 // 筆文字はキャンバスで使う字をまとめて先に読み込む
 const all=[...new Set(JSON.stringify(SCENES.map(S=>S.s.map(q=>q[1])))+document.body.textContent+V_TEXT())].join('');
 function V_TEXT(){return Object.values(CH).map(c=>c.n).join('')+Object.values(U).map(u=>u[4]).join('')+Object.values(ARMY).map(a=>a.m).join('')+STORY_TEXT}
-if(document.fonts){Promise.all([document.fonts.load('40px "Yuji Boku"',all),document.fonts.load('600 30px "Shippori Mincho B1"',all),document.fonts.load('700 30px "Shippori Mincho B1"',all)]).then(()=>{SPR.clear();dirty=true},()=>{})}
+if(document.fonts){Promise.all([document.fonts.load('40px "Yuji Boku"',all),document.fonts.load('600 30px "Shippori Mincho B1"',all),document.fonts.load('700 30px "Shippori Mincho B1"',all)]).then(()=>{SPR.clear();HK.clear();dirty=true},()=>{})}
 window.__go=go;window.__n=SHOTS.length;
 const boot=d=>{size();if(d&&d.t>1){go(d.t)}else{T=3;dirty=true}requestAnimationFrame(frame)};
 window.claude?.hot?.snapshot?.(()=>({t:started?T:0}));if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);

@@ -45,7 +45,8 @@ function mon(g,m,x,y,r,c,bg='#f4f0e6'){
  else if(m==='aoi'){g.lineWidth=r*.1;g.beginPath();g.arc(0,0,r*.94,0,TAU);g.stroke();for(let i=0;i<3;i++){g.save();g.rotate(i*TAU/3);g.beginPath();g.moveTo(0,-r*.08);g.bezierCurveTo(-r*.85,-r*.1,-r*.55,-r*.95,0,-r*.72);g.bezierCurveTo(r*.55,-r*.95,r*.85,-r*.1,0,-r*.08);g.fill();g.strokeStyle=bg;g.lineWidth=r*.05;for(const a of[-.35,0,.35]){g.beginPath();g.moveTo(0,-r*.15);g.lineTo(a*r,-r*.62);g.stroke()}g.restore()}}
  else{const ch=[...m],q=ch.length>1?r*.74:r*1.7;g.font=`${q}px ${BRUSH}`;g.textAlign='center';g.textBaseline='middle';ch.forEach((e,i)=>g.fillText(e,0,(i-(ch.length-1)/2)*q*.98))}
  g.restore()}
-function nobori(g,x,y,h,id,t,i=0){const A=ARMY[id],w=h*.25,sw=Math.sin(t*3+i*1.7)*w*.14;
+function nobori(g,x,y,h,id,t,i=0){const fr=((Math.floor((t*3+i*1.7)/TAU*10)%10)+10)%10,z=h>230?2:1,k='n'+id+fr+z;let c=SPR.get(k);if(!c){c=document.createElement('canvas');c.width=90*z;c.height=216*z;const q=c.getContext('2d');q.scale(z,z);noboriV(q,12,210,200,id,fr/10*TAU/3);SPR.set(k,c)}const r=h/200;g.drawImage(c,x-12*r,y-210*r,90*r,216*r)}
+function noboriV(g,x,y,h,id,t,i=0){const A=ARMY[id],w=h*.25,sw=Math.sin(t*3+i*1.7)*w*.14;
  line(g,[[x,y],[x,y-h]],Math.max(2,h*.02),'#3a2a20');line(g,[[x,y-h],[x+w,y-h+2]],Math.max(1.5,h*.014),'#3a2a20');
  P(g,c=>{c.moveTo(x,y-h);c.lineTo(x+w,y-h);c.bezierCurveTo(x+w+sw,y-h*.75,x+w-sw,y-h*.5,x+w+sw*1.4,y-h*.26);c.lineTo(x+sw*.5,y-h*.25);c.bezierCurveTo(x-sw*.2,y-h*.5,x+sw*.3,y-h*.75,x,y-h)},A.f,INK,Math.max(1,h*.012));
  if(h>45)mon(g,A.m,x+w*.52,y-h*.63,(A.m.length>4&&A.m!=='feather'&&A.m!=='cross')&&A.m!=='kuyo'&&A.m!=='mochi'?w*.48:w*.36,A.c,A.f)}
@@ -223,7 +224,7 @@ function bust(g,c,o={}){const s=o.s||1.7,t=o.t||0,ex=o.ex||'calm',dir=o.dir||1,h
  const bt=(t+c.brow*.7)%3.7,bl=bt<.12?.12:1,f=c.f||1,sk=c.skin,sh=shade(sk,-.24),wv=Math.sin(t*2.2)*6;
  g.save();g.translate(o.x??640,(o.y??300)+Math.sin(t*1.7)*2);g.scale(dir*s,s);
  if(c.hood){ // 白布で顔を覆う
-  P(g,q=>{q.moveTo(-70,-40);q.bezierCurveTo(-130,60,-120+wv,160,-150+wv,250);q.lineTo(120+wv*.4,250);q.bezierCurveTo(100,160,96,60,74,-30)},'#cfd0d6',INK,4);armorBody(g,c,t);
+  P(g,q=>{q.moveTo(-70,-40);q.bezierCurveTo(-130,60,-120+wv,160,-150+wv,250);q.lineTo(120+wv*.4,250);q.bezierCurveTo(100,160,96,60,74,-30)},'#cfd0d6',INK,4);if(!o.ho)armorBody(g,c,t);
   P(g,q=>{q.moveTo(-88,40);q.bezierCurveTo(-112,-60,-84,-142,0,-146);q.bezierCurveTo(76,-144,96,-70,82,20);q.bezierCurveTo(86,90,60,140,24,168);q.quadraticCurveTo(-60,176,-96,138);q.quadraticCurveTo(-82,90,-88,40)},'#f6f3ee',INK,4);
   P(g,q=>{q.moveTo(-88,40);q.bezierCurveTo(-112,-60,-84,-142,-20,-145);q.bezierCurveTo(-72,-90,-66,40,-30,168);q.quadraticCurveTo(-60,176,-96,138);q.quadraticCurveTo(-82,90,-88,40)},'#c6c8d2',null);
   P(g,q=>{q.moveTo(-54,-20);q.quadraticCurveTo(10,-46,68,-26);q.quadraticCurveTo(74,6,62,24);q.quadraticCurveTo(10,40,-52,26);q.quadraticCurveTo(-62,0,-54,-20)},sh,INK,3);P(g,q=>{q.moveTo(-50,0);q.lineTo(66,-4);q.quadraticCurveTo(68,10,62,22);q.quadraticCurveTo(10,36,-50,24)},sk,null);
@@ -233,7 +234,7 @@ function bust(g,c,o={}){const s=o.s||1.7,t=o.t||0,ex=o.ex||'calm',dir=o.dir||1,h
  if(helm&&c.crest==='midare')for(let i=0;i<13;i++){const a=i/12;P(g,q=>{const x=lerp(-100,86,a);q.moveTo(x-14,-90);q.bezierCurveTo(x-30+wv,0,x*1.25-26+wv,90,x*1.35+wv*1.6,170+hs(i)*50);q.bezierCurveTo(x*1.2+20,80,x+22,0,x+16,-90)},i%2?'#a3401f':'#7f2c18',INK,2)}
  if(!helm&&c.hs==='pony')P(g,q=>{q.moveTo(-40,-130);q.bezierCurveTo(-150,-170,-170+wv,-20,-142+wv*2,120);q.bezierCurveTo(-130+wv,60,-110,20,-76,0)},shade(c.hair,-.2),INK,3.5);
  if(helm)crestBack(g,c,t);
- armorBody(g,c,t);
+ if(!o.ho)armorBody(g,c,t);
  if(helm)for(let i=3;i>=0;i--){const y=-34+i*30,w=92+i*13;P(g,q=>{q.moveTo(-w+8,y-8);q.lineTo(w-22,y-8);q.lineTo(w-10,y+32);q.quadraticCurveTo(0,y+50,-w,y+34)},shade(c.ar,-.35),INK,3);for(let x=-w+12;x<w-20;x+=14)line(g,[[x,y+10],[x,y+30]],5,x<0?shade(c.lace,-.35):c.lace)}
  P(g,q=>{q.moveTo(-42,60);q.lineTo(-46,150);q.quadraticCurveTo(0,186,48,148);q.lineTo(40,70)},sh,INK,3.5);
  const face=q=>{q.moveTo(-66,-60);q.bezierCurveTo(-74*f,-10,-71*f,28,-60*f,54);q.quadraticCurveTo(-36*f,96,12,109);q.quadraticCurveTo(36,109,47*f,86);q.bezierCurveTo(60*f,62,68*f,44,67*f,22);q.quadraticCurveTo(64,4,61,-6);q.bezierCurveTo(69,-30,66,-60,58,-80);q.bezierCurveTo(30,-132,-50,-132,-66,-60)};

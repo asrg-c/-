@@ -16,6 +16,13 @@ const AU={ctx:null,on:true,vol:.8,amb:{},mood:'',next:0,step:0,
   if(n==='slam'){this.taiko(t,1,70);this.noise(t,.5,'lowpass',1400,90,.5)}
   if(n==='taiko'){this.taiko(t,.85,84);this.taiko(t+.2,.5,96)}
   if(n==='clash')for(const f of[2130,3170,4460,5890])this.tone(t+R()*.03,.5+R()*.4,'square',f*(1+R()*.03),f,.035),this.noise(t,.06,'highpass',4200,3000,.1);
+  if(n==='slash')this.noise(t,.2,'bandpass',900,5200,.9);
+  if(n==='thud'){this.noise(t,.16,'lowpass',1500,120,.9);this.tone(t,.22,'sine',120,42,.9);this.noise(t+.03,.12,'bandpass',3000,1500,.22)}
+  if(n==='wood')for(let i=0;i<6;i++){const q=t+R()*.09;this.tone(q,.09,'triangle',420+R()*420,260,.3);this.noise(q,.05,'bandpass',1700+R()*900,900,.5)}
+  if(n==='click'){this.noise(t,.04,'highpass',2600,1800,.5);this.tone(t,.05,'square',1500,700,.06)}
+  if(n==='whistle')this.tone(t,.5,'sine',2100,520,.09);
+  if(n==='arrows')for(let i=0;i<14;i++){const q=t+R()*.7;this.noise(q,.11,'bandpass',4200,1500,.16);this.noise(q+.11,.05,'lowpass',900,200,.3)}
+  if(n==='rumble'){this.noise(t,3,'lowpass',150,70,.9)}
   if(n==='hoof')for(let i=0;i<12;i++)this.noise(t+i*.11+(i%3)*.018,.07,'bandpass',260+R()*160,120,.75);
   if(n==='thunder')this.noise(t,2.6,'lowpass',420,45,1);
   if(n==='bell')for(const [f,v] of[[131,.35],[196.5,.16],[329,.1],[472,.05]])this.tone(t,5,'sine',f,f*.998,v,null,.01);
