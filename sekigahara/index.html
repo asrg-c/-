@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>関ヶ原の戦い アニメ絵巻</title>
+<meta name="claude:search" content="慶長五年九月十五日の関ヶ原の戦いを、前日の軍議から戦後まで順に再生するアニメ風の歴史作品。武将の会話、動く布陣図、合戦シーンを字幕と音付きで見られ、場面ごとに飛べる。両軍の陣立てと、通説・異説の解説付き。歴史アニメ、合戦シミュレーション、絵巻。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;600;700&family=Yuji+Boku&display=swap">
+<style>
+:root{--bg:#3b0d16;--deep:#270810;--ink:#fbf1e2;--dim:#e0bfb4;--w:#8cc8f2;--e:#ff9a80;--hot:#e0392e}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:500 17px/1.8 "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;overflow-x:clip}
+#theater{background:var(--deep)}#theater:fullscreen{display:flex;flex-direction:column;justify-content:center}#theater:fullscreen #stage{max-width:calc((100vh - 130px)*16/9)}
+#stage{position:relative;aspect-ratio:16/9;width:100%;max-width:calc((100vh - 190px)*16/9);min-width:min(100%,560px);margin:auto;overflow:hidden;background:#1c141c}
+#cv{width:100%;height:100%;display:block;cursor:pointer}
+#hud{position:absolute;inset:0 0 auto auto;padding:10px 14px;text-align:right;font-size:14px;line-height:1.5;pointer-events:none;text-shadow:0 0 5px #1c141c,0 0 5px #1c141c,0 1px 3px #1c141c;display:none}
+#hud b{display:block;font-size:16px}.on #hud{display:block}#hud{left:auto}
+#sub{position:absolute;left:0;right:0;bottom:0;padding:44px 6% 16px;background:linear-gradient(transparent,rgba(24,8,14,.9) 45%);pointer-events:none}
+#stage:not(.on) #sub{visibility:hidden}#sub p{margin:0}
+#who{font-weight:700;font-size:18px;line-height:1.5}#who:empty{display:none}.w{color:var(--w)}.e{color:var(--e)}
+#line{font-weight:600;font-size:clamp(17px,2.1vw,25px);line-height:1.6;text-wrap:pretty}
+#kind{position:absolute;right:6%;top:22px;font-size:13px;line-height:1;padding:5px 9px;border:1px solid;background:var(--deep)}#kind:empty{display:none}.k1{color:#fbf1e2}.k2{color:#f0c9a8}.k3{color:#ff9a80}
+#open{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:4% 5%;background:linear-gradient(0deg,rgba(24,8,14,.86),transparent 62%)}.on #open{display:none}
+h1{margin:0;font:400 clamp(20px,3.2vw,34px)/1.3 "Yuji Boku","Yu Mincho",serif}#open p{margin:2px 0 12px;font-size:clamp(14px,1.5vw,17px);line-height:1.6}
+button,select{font:inherit;font-weight:600;font-size:16px;color:var(--ink);background:#5a1a24;border:0;min-height:44px;padding:0 16px;cursor:pointer;border-radius:3px}button:hover{background:#74242f}
+:focus-visible{outline:3px solid var(--w);outline-offset:2px}#start{background:var(--hot);color:#fff;font-size:18px;padding:0 26px}#start:hover{background:#f04a3c}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,2vw);max-width:1240px;margin:auto}#pp{background:var(--hot);color:#fff;min-width:112px}#time{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#seek{flex:1 1 220px;height:44px;margin:0;appearance:none;background:none;cursor:pointer}#seek::-webkit-slider-runnable-track{height:6px;background:linear-gradient(90deg,var(--hot) var(--p,0%),#7a3a42 var(--p,0%))}#seek::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--ink)}#seek::-moz-range-track{height:6px;background:#7a3a42}#seek::-moz-range-progress{height:6px;background:var(--hot)}
+#chap{display:flex;gap:6px;overflow-x:auto;padding:4px max(16px,2vw) 16px;position:relative}#chap button{flex:none;text-align:left;padding:8px 14px;line-height:1.5;background:#4a131d}#chap b{display:block;font-size:16px}#chap span{font-size:13px;color:var(--dim);font-weight:500}#chap [aria-current=true]{background:var(--ink);color:#3b0d16}#chap [aria-current=true] span{color:#7a3a42}
+main{max-width:1240px;margin:auto;padding:clamp(32px,5vw,64px) max(16px,3vw)}h2{font:400 clamp(28px,4vw,42px)/1.25 "Yuji Boku","Yu Mincho",serif;margin:0 0 12px}main>p{max-width:42em;margin:0 0 24px}
+#ord{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0;margin:0 0 clamp(40px,6vw,72px)}#ord section{padding:20px clamp(16px,2.4vw,32px)}#ord .w{background:#173f63;color:#f2f8ff}#ord .e{background:#a3221c;color:#fff6ef}
+h3{font:400 32px/1.2 "Yuji Boku","Yu Mincho",serif;margin:0 0 10px}.u{padding:9px 0;border-top:1px solid rgba(255,255,255,.25)}.t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;line-height:1.5}.t span{font-size:14px;opacity:.9}.b{display:flex;align-items:center;gap:10px}.b i{height:12px;background:currentColor;flex:none;max-width:72%}.b em{font-style:normal;font-size:15px;white-space:nowrap}.u p{margin:0;font-size:14px;line-height:1.5;opacity:.92}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px 40px;margin:0 0 36px}dt{font-weight:700;font-size:20px;line-height:1.4;margin-bottom:4px}dd{margin:0;font-size:16px}a{color:var(--w)}.src{font-size:15px;max-width:none!important}
+@media(max-width:720px){#stage{display:flex;flex-direction:column;aspect-ratio:auto;max-width:none;overflow:visible}#cv{height:auto;aspect-ratio:16/9}#sub{position:relative;min-height:178px;padding:14px 16px;background:var(--deep)}#stage #sub[hidden]{display:block;visibility:hidden}#kind{top:16px;right:16px}#hud{position:static;order:-1;text-align:left;padding:8px 16px;font-size:13px;background:var(--deep);text-shadow:none}#hud b{display:inline;font-size:15px;margin-right:8px}#hud #place{display:none}#stage:not(.on) #sub{display:none}#open{position:relative;inset:auto;padding:14px 16px;background:var(--deep)}#line{font-size:18px}#line.na{padding-top:30px}#seek{order:9;flex-basis:100%}}
+</style></head><body>
+<div id="theater"><div id="stage"><canvas id="cv" width="1280" height="720" role="img" aria-label="関ヶ原の戦いのアニメーション。内容は字幕で表示"></canvas>
+<div id="hud"><b id="scn"></b><span id="clock"></span><br><span id="place"></span></div>
+<div id="sub"><p id="who"></p><span id="kind"></span><p id="line" aria-live="off"></p></div>
+<div id="open"><h1>軍議の夜から、戦場の六時間、その後まで</h1><p>全十四場。音が出ます。字幕の右に、史実としての確かさを示します。</p><button id="start" type="button">最初から見る</button></div></div>
+<div id="bar"><button id="pp" type="button">再生</button><button id="prev" type="button">前のカット</button><button id="nextc" type="button">次のカット</button><input id="seek" type="range" min="0" max="600" step="0.1" value="0" aria-label="再生位置"><span id="time"></span><select id="rate" aria-label="再生速度"><option value="0.75">0.75倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select><button id="snd" type="button" aria-pressed="true">音あり</button><button id="full" type="button">全画面</button></div>
+<nav id="chap" aria-label="場面"></nav></div>
+<main><h2>両軍の陣立てと指揮系統</h2><p>西軍は総大将の毛利輝元が戦場におらず、三成は諸将に命令を下せる立場になかった。実際に力を尽くして戦ったのは、数字の上の大軍のうち半分にも満たない。兵力は『日本戦史 関原役』などに基づく通説の概数で、異説も多い。</p><div id="ord"></div>
+<h2>どこまでが史実か</h2><p>合戦の経過を細かく伝える同時代の史料は少なく、よく知られた名場面の多くは江戸時代の軍記に由来する。この作品は通説の流れで描き、字幕ごとに確かさを付した。会話の言葉づかいと人物の顔立ちは創作である。</p>
+<dl><div><dt>小早川はいつ寝返ったのか</dt><dd>作中は「正午ごろ、迷った末に」という通説に沿う。近年は、開戦とほぼ同時に東軍として戦った、あるいは前日までに立場を決めていた、とする研究が有力になっている。</dd></div><div><dt>問鉄砲</dt><dd>家康が松尾山へ撃ちかけて決断を迫ったという話は、同時代の史料に確認できない。距離と戦場の騒音を考えても、届いたかどうか疑わしい。</dd></div><div><dt>布陣図</dt><dd>教科書でおなじみの配置は、明治期に参謀本部が編んだ『日本戦史』の図が元になっている。西軍主力の陣は、もっと西の山中付近だったとする説もある。</dd></div><div><dt>戦いの長さ</dt><dd>作中は午前八時ごろから午後二時すぎまでの約六時間。十時ごろの開戦とする見方や、ごく短時間で決着したとする見方もある。</dd></div><div><dt>夜討ちの進言</dt><dd>島津豊久が夜襲を説いて退けられた話は後世の書物に載るもので、確証はない。</dd></div><div><dt>捨て奸</dt><dd>島津勢の敵中突破と井伊直政の負傷は確かとされる。一方、座り込んで足止めする「捨て奸」が定まった戦法だったかは疑問視されている。</dd></div></dl>
+<p class="src">主な参考：<a href="https://gendai.media/articles/-/159156">新しい関ヶ原像（現代ビジネス）</a>、<a href="https://gendai.media/articles/-/160537">小早川秀秋の去就（同）</a>、<a href="https://agora-web.jp/archives/231127082504.html">秀秋の裏切りをめぐる諸説（アゴラ）</a>、<a href="https://www.nippon.com/ja/japan-topics/b06916/">関ヶ原の戦い（nippon.com）</a>、<a href="https://serai.jp/hobby/1153053/2">杭瀬川の戦いと島左近（サライ）</a></p></main>
+<script src="art.js"></script><script src="views.js"></script><script src="story.js"></script><script src="audio.js"></script><script src="main.js"></script>
+</body></html>
